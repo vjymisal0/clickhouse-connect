@@ -35,13 +35,13 @@ def test_native_block_header_eof(cls, block_info):
     context = QueryContext()
     context.block_info = block_info
     prefix = bytes.fromhex("01 00 02 ff ff ff ff 00") if block_info else b""
-    # One complete block containing x UInt8 = 42.
-    block = prefix + b"\x01\x01\x01x\x05UInt8\x2a"
+    # A complete block with a two-byte column count, one row, and 128 UInt8 columns.
+    header = prefix + b"\x80\x01"
+    block = header + b"\x01" + b"".join(b"\x01x\x05UInt8" + bytes([i]) for i in range(128))
     source = bytes_source(block, cls=cls)
-    assert NativeTransform.parse_response(source, context).result_rows == [(42,)]
+    assert NativeTransform.parse_response(source, context).result_rows == [tuple(range(128))]
 
     # The next block has a two-byte column count (128). Only EOF before its first byte is clean.
-    header = prefix + b"\x80\x01"
     for cut in range(1, len(header)):
         source = bytes_source(block + header[:cut], chunk_size=1, cls=cls)
         with pytest.raises(StreamFailureError, match="Stream ended unexpectedly"):
